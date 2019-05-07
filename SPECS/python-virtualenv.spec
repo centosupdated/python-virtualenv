@@ -7,7 +7,7 @@
 
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        17%{?dist}
+Release:        18%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -187,6 +187,10 @@ fi
 
 
 %changelog
+* Wed Apr 03 2019 Tomas Orsava <torsava@redhat.com> - 15.1.0-18
+- Bumping due to problems with modular RPM upgrade path (#1695587)
+- Related: rhbz#1693974
+
 * Fri Dec 14 2018 Miro Hrončok <mhroncok@redhat.com> - 15.1.0-17
 - Don't fail on missing certifi's cert bundle
 - Resolves: rhbz#1659440
