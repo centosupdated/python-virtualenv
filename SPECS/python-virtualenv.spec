@@ -3,7 +3,7 @@
 
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        2%{?dist}
+Release:        4%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -16,6 +16,24 @@ Source0:        https://files.pythonhosted.org/packages/source/v/virtualenv/virt
 # Upstream commit that was reverted:
 # https://github.com/pypa/virtualenv/commit/3d7361ff2e31472cb69d00150fbdf5a3c9af2a0d
 Patch0: disable-pypi-downloads-on-venv-creation.patch
+
+# Patch for CVE in the bundled urllib3
+# CVE-2018-20060 Cross-host redirect does not remove Authorization header allow for credential exposure
+# https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2018-20060
+Patch1:         CVE-2018-20060.patch
+
+# Patch for CVE in the bundled urllib3
+# CVE-2019-11236 CRLF injection due to not encoding the '\r\n' sequence leading to possible attack on internal service
+# https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2019-11236
+Patch2:         CVE-2019-11236.patch
+
+# Patch for CVE in the bundled requests
+# CVE-2018-18074 Redirect from HTTPS to HTTP does not remove Authorization header
+# This patch fixes both the CVE
+# https://bugzilla.redhat.com/show_bug.cgi?id=1643829
+# and the subsequent regression
+# https://github.com/psf/requests/pull/4851
+Patch3:         CVE-2018-18074.patch
 
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -42,6 +60,22 @@ licensed under an MIT-style permissive license.
 %patch0 -p1
 %{__sed} -i -e "1s|#!/usr/bin/env python||" virtualenv.py 
 
+# Patching of bundled libraries
+pushd virtualenv_support/
+# Extract wheel content
+unzip pip-9.0.*-any.whl
+pushd pip/_vendor/requests/packages/urllib3/
+%patch1 -p1
+%patch2 -p1
+popd  # out of wheel
+pushd pip/_vendor/requests/
+%patch3 -p1
+popd # out of wheel
+# Replace the pip folder in the zip archive (.whl)
+zip -r pip-9.0.*-any.whl pip
+# Remove unzipped folders
+rm -rf pip/ pip-9.0.*.dist-info/
+popd  # out of virtualenv_support
 
 %build
 # Build code
@@ -80,6 +114,19 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Thu Feb 13 2020 Lumír Balhar <lbalhar@redhat.com> - 15.1.0-4
+- Bump
+Resolves: rhbz#1649153
+Resolves: rhbz#1700824
+Resolves: rhbz#1643829
+
+* Tue Jan 14 2020 Lumír Balhar <lbalhar@redhat.com> - 15.1.0-3
+- Add three new patches for CVEs in bundled urllib3 and requests
+CVE-2018-20060, CVE-2019-11236, CVE-2018-18074
+Resolves: rhbz#1649153
+Resolves: rhbz#1700824
+Resolves: rhbz#1643829
+
 * Wed Sep 13 2017 Charalampos Stratakis <cstratak@redhat.com> - 15.1.0-2
 - Add back the versioned virtualenv script
 Resolves: rhbz#1461154
