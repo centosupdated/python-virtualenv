@@ -7,7 +7,7 @@
 
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        19%{?dist}
+Release:        21%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -20,13 +20,17 @@ Source0:        http://pypi.python.org/packages/source/v/virtualenv/virtualenv-%
 # listing it's content.
 Patch0: check-exec_dir.patch
 
-# Add /usr/share/python{2,3}-wheels to file_search_dirs
-# and fail with a warning on versions of Python < 2.7
-Patch2: rpm-wheels.patch
-
 # Don't fail on missing certifi's cert
 # https://github.com/pypa/virtualenv/pull/1252
-Patch3: dont-fail-on-missing-certifi-cert.patch
+Patch1: dont-fail-on-missing-certifi-cert.patch
+
+# Changes related to RPM wheels:
+# 1. Drop support for Python 2.6 because we don't have it in RHEL 8 and we don't want to
+#    bundle prehistoric wheels
+# 2. Use wheels from /usr/share/python{2,3,38,39,...}-wheels
+# 3. Add support for pip 19.3-ish by importing pip.main() from different locations
+# 4. Use the importlib module rather than deprecated imp on Python 3
+Patch2: rpm-wheels.patch
 
 BuildArch:      noarch
 
@@ -75,6 +79,9 @@ Requires:       python2-devel
 Requires:       python2-pip-wheel
 Requires:       python2-setuptools-wheel
 Requires:       python2-wheel-wheel
+Requires:       (python3-wheel-wheel if python36)
+Requires:       (python38-wheel-wheel if python38)
+Requires:       (python39-wheel-wheel if python39)
 
 %{?python_provide:%python_provide python2-virtualenv}
 
@@ -102,11 +109,17 @@ Requires:       python3-setuptools
 Requires:       python3-pip-wheel
 Requires:       python3-setuptools-wheel
 Requires:       python3-wheel-wheel
+Requires:       (python2-wheel-wheel if python2)
+Requires:       (python38-wheel-wheel if python38)
+Requires:       (python39-wheel-wheel if python39)
 
+# Require alternatives version that implements the --keep-foreign flag
+Requires(postun): alternatives >= 1.19.1-1
 # For alternatives
 Requires:       python36
 Requires(post): python36
 Requires(postun): python36
+
 %if %{with python36_module}
 Requires:       python36-devel
 %else
@@ -128,8 +141,8 @@ licensed under an MIT-style permissive license
 %{__sed} -i -e "1s|#!/usr/bin/env python||" virtualenv.py 
 
 %patch0 -p1
+%patch1 -p1
 %patch2 -p1
-%patch3 -p1
 
 # Remove the wheels provided by RPM packages and argparse as it's only required for python 2.6
 rm virtualenv_support/pip-*
@@ -187,9 +200,9 @@ alternatives --add-slave python3 %{_bindir}/python%{python3_version} \
 %postun -n python3-virtualenv
 # Do this only during uninstall process (not during update)
 if [ $1 -eq 0 ]; then
-    alternatives --remove-slave python3 %{_bindir}/python%{python3_version} \
+    alternatives --keep-foreign --remove-slave python3 %{_bindir}/python%{python3_version} \
         virtualenv-3
-    alternatives --remove-slave python3 %{_bindir}/python%{python3_version} \
+    alternatives --keep-foreign --remove-slave python3 %{_bindir}/python%{python3_version} \
         virtualenv
 fi
 %endif
@@ -226,6 +239,14 @@ fi
 
 
 %changelog
+* Wed Jul 28 2021 Tomas Orsava <torsava@redhat.com> - 15.1.0-21
+- Adjusted the postun scriptlets to enable upgrading to RHEL 9
+- Resolves: rhbz#1933055
+
+* Thu Mar 18 2021 Lumír Balhar <lbalhar@redhat.com> - 15.1.0-20
+- Use python-version-specific wheels from Python modules
+Resolves: rhbz#1917971
+
 * Fri Jun 21 2019 Miro Hrončok <mhroncok@redhat.com> - 15.1.0-19
 - Use wheels from RPM packages (rhbz#1659550) (rhbz#1659551)
 - Fail with a warning on Python versions < 2.7
