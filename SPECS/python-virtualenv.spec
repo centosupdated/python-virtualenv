@@ -1,6 +1,6 @@
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -45,7 +45,7 @@ BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
 BuildArch:      noarch
 BuildRequires:  python2-devel
-Requires:       python2-setuptools, python2-devel
+Requires:       python-setuptools, python2-devel
 
 BuildRequires:  ca-certificates
 Requires:       ca-certificates
@@ -128,6 +128,10 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Wed Feb 23 2022 Charalampos Stratakis <cstratak@redhat.com> - 15.1.0-6
+- Require again python-setuptools instead of python2-setuptools
+Resolves: rhbz#2054827
+
 * Mon Nov 22 2021 Charalampos Stratakis <cstratak@redhat.com> - 15.1.0-5
 - Use the system certs for the bundled pip
 Resolves: rhbz#2015326
