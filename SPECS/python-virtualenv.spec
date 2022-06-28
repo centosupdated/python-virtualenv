@@ -1,6 +1,6 @@
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -40,6 +40,10 @@ Patch4:         dummy-certifi.patch
 # Don't fail on missing requests cert
 # https://github.com/pypa/virtualenv/pull/1252
 Patch5:         dont-fail-on-missing-requests-cert.patch
+
+# Fix CVE-2019-20916: directory traversal in _download_http_url() function within the bundled pip wheel
+# Backported from upstream: https://github.com/pypa/pip/pull/6418
+Patch6:         CVE-2019-20916.patch
 
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -81,6 +85,9 @@ pushd pip/_vendor/requests/
 %patch3 -p1
 %patch4 -p1
 popd # out of wheel
+pushd pip
+%patch6 -p1
+popd
 sed -i '/\.pem/d' pip-9.0.1.dist-info/RECORD
 # Replace the pip folder in the zip archive (.whl)
 zip -r pip-9.0.1-py2.py3-none-any.whl pip pip-9.0.1.dist-info
@@ -128,6 +135,10 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Tue May 17 2022 Lumír Balhar <lbalhar@redhat.com> - 15.1.0-7
+- Security fix for CVE-2019-20916 for the bundled pip wheel
+Resolves: rhbz#1868135
+
 * Wed Feb 23 2022 Charalampos Stratakis <cstratak@redhat.com> - 15.1.0-6
 - Require again python-setuptools instead of python2-setuptools
 Resolves: rhbz#2054827
