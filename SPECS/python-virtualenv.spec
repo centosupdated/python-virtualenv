@@ -7,7 +7,7 @@
 
 Name:           python-virtualenv
 Version:        15.1.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Tool to create isolated Python environments
 
 Group:          Development/Languages
@@ -31,6 +31,31 @@ Patch1: dont-fail-on-missing-certifi-cert.patch
 # 3. Add support for pip 19.3-ish by importing pip.main() from different locations
 # 4. Use the importlib module rather than deprecated imp on Python 3
 Patch2: rpm-wheels.patch
+
+# Fixes for Python 3.10+
+# Backports from upstream virtualenv 16.7:
+#
+#  Adjusts the code to accept Python minor versions with two (or more) digits
+#   https://github.com/pypa/virtualenv/commit/311a909c10
+#
+#  Use sysconfig.get_default_scheme() where available (added in Python 3.10)
+#   https://github.com/pypa/virtualenv/commit/b4aef0a53b
+#
+#  Remove universal newline flag (removed in Python 3.11)
+#   https://github.com/pypa/virtualenv/commit/8b23c8296f
+#
+# Backports re-created from scratch, due to changes in formatting.
+#
+# Run bin/rebuild-script.py in %%build to regenerate the base64 embedded files!
+Patch3: python3.10.patch
+
+# The way virtualenv < 20 creates virtual environments
+# is not compatible with Python 3.11+ "frozen standard library modules"
+# https://docs.python.org/3.11/whatsnew/3.11.html#frozen-imports-static-code-objects
+#
+# This patch makes virtualenv explicitly error and suggest venv instead.
+# See https://bugzilla.redhat.com/show_bug.cgi?id=2165702
+Patch4: python3.11-error.patch
 
 BuildArch:      noarch
 
@@ -143,6 +168,8 @@ licensed under an MIT-style permissive license
 %patch0 -p1
 %patch1 -p1
 %patch2 -p1
+%patch3 -p1
+%patch4 -p1
 
 # Remove the wheels provided by RPM packages and argparse as it's only required for python 2.6
 rm virtualenv_support/pip-*
@@ -151,6 +178,10 @@ rm virtualenv_support/wheel-*
 rm virtualenv_support/argparse-*
 
 %build
+# Regenerate base64 embedded files
+%{?with_python2:%{__python2} bin/rebuild-script.py}
+%{?with_python3:%{__python3} bin/rebuild-script.py}
+
 # Build code
 %{?with_python2:%{py2_build}}
 
@@ -239,6 +270,10 @@ fi
 
 
 %changelog
+* Wed Feb 01 2023 Miro HronÄok <mhroncok@redhat.com> - 15.1.0-22
+- Add a custom error message when users attempt to create Python 3.11+ virtual environments
+- Resolves: rhbz#2165702
+
 * Wed Jul 28 2021 Tomas Orsava <torsava@redhat.com> - 15.1.0-21
 - Adjusted the postun scriptlets to enable upgrading to RHEL 9
 - Resolves: rhbz#1933055
