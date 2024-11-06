@@ -1,4 +1,4 @@
-From da9ce1c9d7d422e310d79d58a8b7ed07cbc781d1 Mon Sep 17 00:00:00 2001
+From 57ddc4814e921021ed95e9f21cc3f8f9bf06a1f2 Mon Sep 17 00:00:00 2001
 From: Lumir Balhar <lbalhar@redhat.com>
 Date: Thu, 9 Feb 2023 15:13:36 +0100
 Subject: [PATCH] RPM wheels
@@ -19,10 +19,10 @@ Co-Authored-By: Miro Hrončok <miro@hroncok.cz>
  create mode 100644 src/virtualenv/util/path/_system_wheels.py
 
 diff --git a/src/virtualenv/run/__init__.py b/src/virtualenv/run/__init__.py
-index 48647ec..80c9d4a 100644
+index 6d22b71..19d1791 100644
 --- a/src/virtualenv/run/__init__.py
 +++ b/src/virtualenv/run/__init__.py
-@@ -97,8 +97,9 @@ def build_parser_only(args=None):
+@@ -87,8 +87,9 @@ def build_parser_only(args=None):
  
  def handle_extra_commands(options):
      if options.upgrade_embed_wheels:
@@ -35,25 +35,24 @@ index 48647ec..80c9d4a 100644
  
  def load_app_data(args, parser, options):
 diff --git a/src/virtualenv/seed/embed/base_embed.py b/src/virtualenv/seed/embed/base_embed.py
-index 864cc49..4586f40 100644
+index f29110b..07649c2 100644
 --- a/src/virtualenv/seed/embed/base_embed.py
 +++ b/src/virtualenv/seed/embed/base_embed.py
-@@ -5,8 +5,9 @@ from pathlib import Path
+@@ -3,8 +3,9 @@ from pathlib import Path
  
- from virtualenv.seed.seeder import Seeder
- from virtualenv.seed.wheels import Version
+ from ..seeder import Seeder
+ from ..wheels import Version
 +from virtualenv.util.path._system_wheels import get_system_wheels_paths
  
 -PERIODIC_UPDATE_ON_BY_DEFAULT = True
 +PERIODIC_UPDATE_ON_BY_DEFAULT = False
  
  
- class BaseEmbed(Seeder, ABC):
-@@ -28,6 +29,15 @@ class BaseEmbed(Seeder, ABC):
- 
+ class BaseEmbed(Seeder, metaclass=ABCMeta):
+@@ -27,6 +28,15 @@ class BaseEmbed(Seeder, metaclass=ABCMeta):
          if not self.distribution_to_versions():
              self.enabled = False
-+ 
+ 
 +        if "embed" in (self.pip_version, self.setuptools_version, self.wheel_version):
 +            raise RuntimeError(
 +                "Embedded wheels are not available if virtualenv "
@@ -62,10 +61,11 @@ index 864cc49..4586f40 100644
 +                "version which uses the system-wide pip, setuptools "
 +                "and wheel wheels provided also by RPM packages."
 +            )
- 
++
      @classmethod
-     def distributions(cls) -> dict[str, Version]:
-@@ -112,6 +122,10 @@ class BaseEmbed(Seeder, ABC):
+     def distributions(cls):
+         return {
+@@ -105,6 +115,10 @@ class BaseEmbed(Seeder, metaclass=ABCMeta):
              result += f" {distribution}{ver},"
          return result[:-1] + ")"
  
@@ -77,10 +77,10 @@ index 864cc49..4586f40 100644
  __all__ = [
      "BaseEmbed",
 diff --git a/src/virtualenv/seed/embed/pip_invoke.py b/src/virtualenv/seed/embed/pip_invoke.py
-index 815753c..5423c9f 100644
+index 2ca9438..339295f 100644
 --- a/src/virtualenv/seed/embed/pip_invoke.py
 +++ b/src/virtualenv/seed/embed/pip_invoke.py
-@@ -16,6 +16,7 @@ class PipInvoke(BaseEmbed):
+@@ -15,6 +15,7 @@ class PipInvoke(BaseEmbed):
      def run(self, creator):
          if not self.enabled:
              return
@@ -89,10 +89,10 @@ index 815753c..5423c9f 100644
          with self.get_pip_install_cmd(creator.exe, for_py_version) as cmd:
              env = pip_wheel_env_run(self.extra_search_dir, self.app_data, self.env)
 diff --git a/src/virtualenv/seed/embed/via_app_data/via_app_data.py b/src/virtualenv/seed/embed/via_app_data/via_app_data.py
-index 7e58bfc..e236319 100644
+index f31ecf6..d7a0f5a 100644
 --- a/src/virtualenv/seed/embed/via_app_data/via_app_data.py
 +++ b/src/virtualenv/seed/embed/via_app_data/via_app_data.py
-@@ -39,6 +39,7 @@ class FromAppData(BaseEmbed):
+@@ -37,6 +37,7 @@ class FromAppData(BaseEmbed):
      def run(self, creator):
          if not self.enabled:
              return
@@ -101,10 +101,10 @@ index 7e58bfc..e236319 100644
              pip_version = name_to_whl["pip"].version_tuple if "pip" in name_to_whl else None
              installer_class = self.installer_class(pip_version)
 diff --git a/src/virtualenv/seed/wheels/acquire.py b/src/virtualenv/seed/wheels/acquire.py
-index 8b3ddd8..7a2a4e5 100644
+index 21fde34..d6ae171 100644
 --- a/src/virtualenv/seed/wheels/acquire.py
 +++ b/src/virtualenv/seed/wheels/acquire.py
-@@ -106,13 +106,14 @@ def find_compatible_in_house(distribution, version_spec, for_py_version, in_fold
+@@ -97,13 +97,14 @@ def find_compatible_in_house(distribution, version_spec, for_py_version, in_fold
  
  
  def pip_wheel_env_run(search_dirs, app_data, env):
@@ -121,11 +121,11 @@ index 8b3ddd8..7a2a4e5 100644
          app_data=app_data,
          do_periodic_update=False,
 diff --git a/src/virtualenv/seed/wheels/embed/__init__.py b/src/virtualenv/seed/wheels/embed/__init__.py
-index f068efc..fc044f1 100644
+index 782051a..38dece9 100644
 --- a/src/virtualenv/seed/wheels/embed/__init__.py
 +++ b/src/virtualenv/seed/wheels/embed/__init__.py
-@@ -50,7 +50,11 @@ BUNDLE_SUPPORT = {
- MAX = "3.7"
+@@ -53,7 +53,11 @@ BUNDLE_SUPPORT = {
+ MAX = "3.12"
  
  
 +# Redefined here because bundled wheels are removed in RPM build
@@ -165,5 +165,5 @@ index 0000000..f3fd9b1
 +    if wheels_dir.exists():
 +        yield wheels_dir
 -- 
-2.46.2
+2.44.0
 
